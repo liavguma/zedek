@@ -3,16 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
-    <title>מערכת טבלת צדק</title>
+    <title>מערכת פרנס השבוע</title>
     <link rel="manifest" href="manifest.json">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/dexie/dist/dexie.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         :root { --ios-bg: #F2F2F7; --ios-blue: #007AFF; }
-        body { background-color: var(--ios-bg); font-family: -apple-system, system-ui; margin: 0; padding: 0; min-height: 100vh; }
+        body { background-color: var(--ios-bg); font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 0; min-height: 100vh; }
         
         header {
             padding-top: env(safe-area-inset-top); 
@@ -27,331 +26,437 @@
         @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
         
         .ios-card { background: white; border-radius: 14px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
-        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-        .modal-content { position: absolute; bottom: 0; width: 100%; background: white; border-radius: 20px 20px 0 0; padding: 20px; max-height: 90vh; overflow-y: auto; padding-bottom: calc(env(safe-area-inset-bottom) + 60px); }
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; backdrop-filter: blur(10px); }
+        .modal-content { position: absolute; bottom: 0; width: 100%; background: white; border-radius: 20px 20px 0 0; padding: 20px; max-height: 90vh; overflow-y: auto; padding-bottom: calc(env(safe-area-inset-bottom) + 50px); }
         
         input, select, textarea { width: 100%; border: 1px solid #ddd; padding: 14px; border-radius: 12px; background: #f9f9f9; margin-bottom: 12px; font-size: 16px; outline: none; }
-        input:focus { border-color: var(--ios-blue); }
+        input:focus, select:focus, textarea:focus { border-color: var(--ios-blue); background: white; }
         .btn-primary { background: var(--ios-blue); color: white; padding: 16px; border-radius: 14px; font-weight: bold; width: 100%; transition: opacity 0.2s; }
         .btn-primary:active { opacity: 0.7; }
         
-        nav { padding-bottom: env(safe-area-inset-bottom); }
+        /* מסך נעילה / התחברות */
+        #authScreen { display: flex; position: fixed; inset: 0; background: var(--ios-bg); z-index: 300; flex-direction: column; justify-content: center; align-items: center; padding: 24px; }
+        
+        /* עיצוב טלוויזיה */
+        #tvScreen { display: none; position: fixed; inset: 0; background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%); z-index: 200; color: white; overflow: hidden; }
+        .tv-scroll-container { height: calc(100vh - 130px); overflow: hidden; position: relative; }
+        .tv-scroll-track { display: flex; flex-direction: column; gap: 32px; padding: 40px 80px; animation: scrollUp 28s linear infinite; }
+        .tv-scroll-track:hover { animation-play-state: paused; }
+        @keyframes scrollUp {
+            0% { transform: translateY(90vh); }
+            100% { transform: translateY(-100%); }
+        }
+        .tv-card { background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(251, 191, 36, 0.35); border-radius: 28px; padding: 40px; backdrop-filter: blur(12px); text-align: center; box-shadow: 0 15px 35px rgba(0,0,0,0.4); }
     </style>
 </head>
 <body>
 
+    <!-- מסך התחברות (PIN Code) -->
+    <div id="authScreen">
+        <div class="bg-white p-6 rounded-2xl shadow-xl w-full max-w-sm text-center">
+            <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="lock" class="w-8 h-8"></i>
+            </div>
+            <h2 class="text-xl font-bold mb-1">כניסה למערכת</h2>
+            <p class="text-xs text-gray-400 mb-6">הזן את קוד ה-PIN לניהול הברכות</p>
+            <form onsubmit="handleLogin(event)">
+                <input type="password" id="pinInput" placeholder="קוד PIN (לדוגמה: 1234)" class="text-center tracking-widest text-lg font-bold" required>
+                <button type="submit" class="btn-primary mt-2">כניסה למערכת</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- כותרת עליונה -->
     <header class="bg-white/80 sticky top-0 z-50 border-b px-5">
         <div class="safe-top flex justify-between items-center">
-            <h1 id="page-title" class="text-2xl font-bold tracking-tight text-gray-900">טבלת צדק</h1>
-            <div class="flex items-center gap-3">
-                <label class="cursor-pointer text-gray-500 active:scale-90 transition p-1">
-                    <i data-lucide="upload-cloud"></i>
-                    <input type="file" id="importFile" class="hidden" onchange="importData(event)">
-                </label>
-                <button onclick="exportData()" class="text-gray-500 active:scale-90 transition p-1">
-                    <i data-lucide="download-cloud"></i>
+            <div class="flex items-center gap-2">
+                <h1 id="page-title" class="text-2xl font-bold tracking-tight text-gray-900">ברכות השבוע</h1>
+                <span id="syncLoader" class="text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded-full font-bold hidden">מסנכרן...</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="logout()" class="text-gray-400 p-2 rounded-full active:scale-90 transition" title="התנתק ממכשיר זה">
+                    <i data-lucide="log-out" class="w-5 h-5"></i>
                 </button>
-                <button onclick="openModal('addExecution')" class="bg-blue-600 text-white p-2 rounded-full shadow-lg active:scale-90 transition ml-1">
+                <button onclick="fetchFromSheet()" class="text-gray-500 p-2 rounded-full active:scale-90 transition" title="רענן נתונים">
+                    <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                </button>
+                <button onclick="openNewBlessingModal()" class="bg-blue-600 text-white p-2 rounded-full shadow-lg active:scale-90 transition mr-1">
                     <i data-lucide="plus" class="w-6 h-6"></i>
                 </button>
             </div>
         </div>
     </header>
 
+    <!-- תוכן ראשי -->
     <main class="p-4">
-        <section id="justice" class="tab-content active">
+        <section id="activeTab" class="tab-content active">
             <div class="flex flex-col gap-2 mb-4">
                 <div class="flex gap-2">
-                    <select id="justiceSort" onchange="renderJustice()" class="flex-1 shadow-sm text-sm">
-                        <option value="totalDesc">מיון: סה"כ גבוה</option>
-                        <option value="totalAsc">מיון: סה"כ נמוך</option>
+                    <select id="typeFilter" onchange="renderActive()" class="flex-1 shadow-sm text-sm !mb-0">
+                        <option value="all">כל סוגי הברכות</option>
+                        <option value="לרפואה שלמה">לרפואה שלמה</option>
+                        <option value="להצלחה וברכה">להצלחה וברכה</option>
+                        <option value="לעילוי נשמת">לעילוי נשמת</option>
+                        <option value="לזיווג הגון">לזיווג הגון</option>
                     </select>
-                    <select id="serviceFilter" onchange="renderJustice()" class="flex-1 shadow-sm text-sm">
-                        <option value="all">כל סוגי השירות</option>
-                        <option value="חובה">חובה בלבד</option>
-                        <option value="קבע">קבע בלבד</option>
-                        <option value="אחר">אחר</option>
-                    </select>
+                    <input type="date" id="dateFilter" onchange="renderActive()" class="flex-1 shadow-sm text-sm !mb-0">
                 </div>
-                <input type="text" id="justiceFilter" oninput="renderJustice()" placeholder="חיפוש חופשי (שם/מדור...)" class="shadow-sm">
+                <input type="text" id="activeSearch" oninput="renderActive()" placeholder="חיפוש חופשי (שם תורם / תוכן הברכה...)" class="shadow-sm !mb-0">
             </div>
-            <div id="justiceList"></div>
+            <div id="activeList"></div>
         </section>
 
-        <section id="people" class="tab-content">
-            <div class="flex gap-2 mb-4">
-                <input type="text" id="peopleFilter" oninput="renderPeople()" placeholder="חפש איש..." class="flex-1 shadow-sm">
-                <button onclick="openModal('addPerson')" class="bg-blue-600 text-white px-4 rounded-xl shadow-sm"><i data-lucide="user-plus"></i></button>
+        <section id="archiveTab" class="tab-content">
+            <div class="bg-blue-50 border border-blue-100 text-blue-800 text-xs p-3 rounded-xl mb-3 leading-relaxed">
+                כל ברכה חדשה נשמרת אוטומטית בארכיון. לחץ על <strong>"שכפל"</strong> כדי להציג שוב ברכה מהעבר עם תאריך מעודכן.
             </div>
-            <div id="peopleList"></div>
-        </section>
-
-        <section id="guards" class="tab-content">
-            <button onclick="openModal('addGuard')" class="ios-card w-full flex items-center justify-center gap-2 text-blue-600 font-bold mb-4 border-2 border-dashed border-blue-100 text-sm">
-                <i data-lucide="shield-plus"></i> הגדרת שמירה חדשה
-            </button>
-            <div id="guardsList"></div>
-        </section>
-
-        <section id="duties" class="tab-content">
-            <button onclick="openModal('addDuty')" class="ios-card w-full flex items-center justify-center gap-2 text-blue-600 font-bold mb-4 border-2 border-dashed border-blue-100 text-sm">
-                <i data-lucide="clipboard-list"></i> הגדרת תורנות חדשה
-            </button>
-            <div id="dutiesList"></div>
+            <input type="text" id="archiveSearch" oninput="renderArchive()" placeholder="חפש בארכיון לפי משפחה או שם..." class="shadow-sm">
+            <div id="archiveList"></div>
         </section>
     </main>
 
-    <nav class="fixed bottom-0 w-full bg-white/90 backdrop-blur-md border-t flex justify-around py-4 pb-10 z-50 text-gray-400">
-        <button onclick="switchTab('justice')" id="btn-justice" class="text-blue-600 flex flex-col items-center"><i data-lucide="scale"></i><span class="text-[10px] mt-1 font-bold">צדק</span></button>
-        <button onclick="switchTab('people')" id="btn-people" class="flex flex-col items-center"><i data-lucide="users"></i><span class="text-[10px] mt-1 font-bold">אנשים</span></button>
-        <button onclick="switchTab('guards')" id="btn-guards" class="flex flex-col items-center"><i data-lucide="shield"></i><span class="text-[10px] mt-1 font-bold">שמירות</span></button>
-        <button onclick="switchTab('duties')" id="btn-duties" class="flex flex-col items-center"><i data-lucide="coffee"></i><span class="text-[10px] mt-1 font-bold">תורנויות</span></button>
+    <!-- תפריט תחתון -->
+    <nav class="fixed bottom-0 w-full bg-white/90 backdrop-blur-md border-t flex justify-around py-4 pb-8 z-50 text-gray-400">
+        <button onclick="switchTab('activeTab')" id="btn-activeTab" class="text-blue-600 flex flex-col items-center">
+            <i data-lucide="calendar-check"></i>
+            <span class="text-[10px] mt-1 font-bold">ברכות השבוע</span>
+        </button>
+        <button onclick="switchTab('archiveTab')" id="btn-archiveTab" class="flex flex-col items-center">
+            <i data-lucide="archive"></i>
+            <span class="text-[10px] mt-1 font-bold">ארכיון</span>
+        </button>
+        <button onclick="openTvMode()" class="flex flex-col items-center">
+            <i data-lucide="tv"></i>
+            <span class="text-[10px] mt-1 font-bold">מסך טלוויזיה</span>
+        </button>
     </nav>
 
-    <div id="addExecutionModal" class="modal" onclick="closeModalOnBackdrop(event)"><div class="modal-content"><h2 class="text-xl font-bold mb-4 border-b pb-2 text-center">שיבוץ חדש</h2><form id="execForm"><label class="text-xs text-gray-500 px-1">מי החייל?</label><select id="execPerson" required></select><label class="text-xs text-gray-500 px-1">מה המשימה?</label><select id="execTask" required></select><label class="text-xs text-gray-500 px-1">תאריך</label><input type="date" id="execDate" required><button type="submit" class="btn-primary mt-4">שמור שיבוץ</button><button type="button" onclick="closeAllModals()" class="w-full py-4 text-gray-400">ביטול</button></form></div></div>
-    
-    <div id="addPersonModal" class="modal" onclick="closeModalOnBackdrop(event)">
+    <!-- מודאל הוספה / עריכה -->
+    <div id="blessingModal" class="modal" onclick="closeModalOnBackdrop(event)">
         <div class="modal-content">
-            <h2 id="personModalTitle" class="text-xl font-bold mb-4 border-b pb-2">הוספת חייל</h2>
-            <form id="personForm">
-                <input type="number" id="pId" placeholder="מספר אישי" required>
-                <input type="text" id="pName" placeholder="שם מלא" required>
-                <input type="text" id="pSection" placeholder="מדור" required>
-                <input type="text" id="pTeam" placeholder="צוות" required>
-                <select id="pService">
-                    <option value="">בחר סוג שירות</option>
-                    <option value="חובה">חובה</option>
-                    <option value="קבע">קבע</option>
-                    <option value="אחר">אחר</option>
+            <h2 id="modalTitle" class="text-xl font-bold mb-4 border-b pb-2 text-center">הוספת ברכה חדשה</h2>
+            <form id="blessingForm">
+                <input type="hidden" id="editId" value="">
+                <input type="hidden" id="fromArchiveFlag" value="">
+
+                <label class="text-xs text-gray-500 px-1 font-bold">שם התורם / המשפחה</label>
+                <input type="text" id="donorName" placeholder="לדוגמה: משפחת כהן" required>
+
+                <label class="text-xs text-gray-500 px-1 font-bold">סוג ההקדשה</label>
+                <select id="blessingType" required>
+                    <option value="לרפואה שלמה">לרפואה שלמה</option>
+                    <option value="להצלחה וברכה">להצלחה וברכה</option>
+                    <option value="לעילוי נשמת">לעילוי נשמת</option>
+                    <option value="לזיווג הגון">לזיווג הגון</option>
                 </select>
-                <textarea id="pExemptions" placeholder="פטורים..."></textarea>
-                <button type="submit" class="btn-primary">שמור</button>
-                <button type="button" onclick="closeAllModals()" class="w-full py-2 text-gray-400">ביטול</button>
+
+                <label class="text-xs text-gray-500 px-1 font-bold">שמות המתברכים / נוסח הברכה</label>
+                <textarea id="blessingText" rows="3" placeholder="הזן את השמות או את נוסח הברכה..." required></textarea>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-xs text-gray-500 px-1 font-bold">מתאריך</label>
+                        <input type="date" id="startDate" required>
+                    </div>
+                    <div>
+                        <label class="text-xs text-gray-500 px-1 font-bold">עד תאריך</label>
+                        <input type="date" id="endDate" required>
+                    </div>
+                </div>
+
+                <button type="submit" id="saveBtn" class="btn-primary mt-2">שמור בלוח</button>
+                <button type="button" onclick="closeAllModals()" class="w-full py-3 text-gray-400 font-bold">ביטול</button>
             </form>
         </div>
     </div>
 
-    <div id="addGuardModal" class="modal" onclick="closeModalOnBackdrop(event)"><div class="modal-content"><h2 class="text-xl font-bold mb-4 border-b pb-2 text-center">הגדרת שמירה</h2><form id="guardForm"><input type="text" id="gType" placeholder="שם השמירה" required><input type="text" id="gLoc" placeholder="מיקום"><input type="number" id="gRank" placeholder="ניקוד" required><input type="text" id="gArm" placeholder="מחסן נשק"><button type="submit" class="btn-primary">שמור</button></form></div></div>
-    <div id="addDutyModal" class="modal" onclick="closeModalOnBackdrop(event)"><div class="modal-content"><h2 class="text-xl font-bold mb-4 border-b pb-2 text-center">הגדרת תורנות</h2><form id="dutyForm"><input type="text" id="dType" placeholder="שם התורנות" required><input type="text" id="dLoc" placeholder="מיקום"><input type="number" id="dRank" placeholder="ניקוד" required><button type="submit" class="btn-primary">שמור</button></form></div></div>
-    
-    <div id="personInfoModal" class="modal" onclick="closeModalOnBackdrop(event)">
-        <div class="modal-content">
-            <div id="personDetailsUI"></div>
-            <div class="mt-4 flex gap-2">
-                <button id="editPersonBtn" class="flex-1 bg-gray-100 py-3 rounded-xl font-bold text-gray-700 active:bg-gray-200">ערוך פרטים</button>
+    <!-- מסך טלוויזיה -->
+    <div id="tvScreen">
+        <div class="px-10 py-6 border-b border-amber-500/30 flex justify-between items-center bg-slate-900/90">
+            <div>
+                <h1 class="text-5xl font-black text-amber-400 tracking-wide">פרנס השבוע</h1>
+                <p class="text-slate-300 text-xl mt-1">ברכות והקדשות קהילת בית הכנסת</p>
             </div>
-            <div class="mt-6">
-                <h3 class="font-bold border-b pb-2 mb-3 text-gray-700 text-sm">היסטוריית משימות (למחיקת טעות לחץ X)</h3>
-                <div id="personHistoryUI" class="space-y-3 max-h-48 overflow-y-auto pr-1"></div>
+            <div class="flex items-center gap-4">
+                <span id="tvDateDisplay" class="text-amber-200/80 text-lg font-bold"></span>
+                <button onclick="closeTvMode()" class="bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl text-sm">
+                    יציאה ✕
+                </button>
             </div>
-            <button id="deletePersonBtn" class="w-full text-red-500 font-bold py-6 mt-6 border-t active:bg-red-50">מחק איש לצמיתות</button>
-            <button onclick="closeAllModals()" class="w-full py-4 text-gray-400 font-medium text-sm">סגור</button>
+        </div>
+        <div class="tv-scroll-container">
+            <div id="tvTrack" class="tv-scroll-track"></div>
         </div>
     </div>
 
     <script>
-        const db = new Dexie("JusticeAppV1");
-        db.version(2).stores({
-            people: 'personalId, name, section, team, serviceType, exemptions',
-            guards: '++id, type, location, rank',
-            duties: '++id, type, location, rank',
-            executions: '++id, taskId, personalId, date, category, score, taskName'
-        });
+        // הקישור החדש שלך מעודכן כאן:
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwqyMCmJfIn34S5vIqyKt4ZBbYSC1OHIFWPrQSsveGvJL6AsK4HMZW08n3dBB75FtSH/exec";
+        let dbData = { active: [], archive: [] };
+        let tvInterval = null;
 
-        let editingPersonId = null;
-
-        async function init() { lucide.createIcons(); await renderJustice(); updateDropdowns(); }
-
-        async function exportData() {
-            const data = {
-                people: await db.people.toArray(),
-                guards: await db.guards.toArray(),
-                duties: await db.duties.toArray(),
-                executions: await db.executions.toArray()
-            };
-            const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `backup_${new Date().toISOString().slice(0,10)}.json`;
-            a.click();
-        }
-
-        async function importData(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-                try {
-                    const data = JSON.parse(e.target.result);
-                    if (confirm("ייבוא יחליף את כל הנתונים הקיימים. להמשיך?")) {
-                        await db.people.clear(); await db.guards.clear(); await db.duties.clear(); await db.executions.clear();
-                        await db.people.bulkAdd(data.people || []);
-                        await db.guards.bulkAdd(data.guards || []);
-                        await db.duties.bulkAdd(data.duties || []);
-                        await db.executions.bulkAdd(data.executions || []);
-                        location.reload();
-                    }
-                } catch (err) { alert("שגיאה בייבוא הקובץ"); }
-            };
-            reader.readAsText(file);
-        }
-
-        async function renderJustice() {
-            const searchFilter = document.getElementById('justiceFilter').value.toLowerCase();
-            const sort = document.getElementById('justiceSort').value;
-            const serviceFilter = document.getElementById('serviceFilter').value;
-            const people = await db.people.toArray();
-            const execs = await db.executions.toArray();
-
-            let data = people.map(p => {
-                const pExecs = execs.filter(e => e.personalId == p.personalId);
-                const gScore = pExecs.filter(e => e.category === 'guard').reduce((s, e) => s + Number(e.score), 0);
-                const dScore = pExecs.filter(e => e.category === 'duty').reduce((s, e) => s + Number(e.score), 0);
-                return { ...p, gScore, dScore, total: gScore + dScore };
-            });
-
-            if(searchFilter) data = data.filter(p => p.name.includes(searchFilter) || p.personalId.toString().includes(searchFilter));
-            if(serviceFilter !== 'all') data = data.filter(p => p.serviceType === serviceFilter);
-            data.sort((a,b) => sort === 'totalDesc' ? b.total - a.total : a.total - b.total);
-
-            document.getElementById('justiceList').innerHTML = data.map(p => `
-                <div class="ios-card flex justify-between items-center active:bg-gray-50 transition" onclick="showPerson('${p.personalId}')">
-                    <div class="flex-1">
-                        <div class="font-bold text-lg text-gray-900">${p.name}</div>
-                        <div class="text-xs text-gray-400">${p.section} | ${p.serviceType || ''}</div>
-                        <div class="flex gap-3 mt-1 text-[10px] text-gray-500 font-medium">
-                           <span class="bg-gray-100 px-1.5 py-0.5 rounded">שמירה: ${p.gScore}</span>
-                           <span class="bg-gray-100 px-1.5 py-0.5 rounded">תורנות: ${p.dScore}</span>
-                        </div>
-                    </div>
-                    <div class="text-left flex flex-col items-end">
-                        <span class="text-[9px] text-gray-400 uppercase font-bold">סה"כ</span>
-                        <div class="text-2xl font-black text-blue-600 leading-none">${p.total}</div>
-                    </div>
-                </div>`).join('') || '<p class="text-center text-gray-400 mt-10">אין חיילים התואמים לסינון</p>';
-        }
-
-        async function renderPeople() {
-            const filter = document.getElementById('peopleFilter').value.toLowerCase();
-            const people = await db.people.toArray();
-            const filtered = people.filter(p => p.name.toLowerCase().includes(filter) || p.personalId.toString().includes(filter));
-            document.getElementById('peopleList').innerHTML = filtered.map(p => `<div class="ios-card flex justify-between items-center" onclick="showPerson('${p.personalId}')"><div><strong>${p.name}</strong><br><span class="text-xs text-gray-500">${p.personalId} | ${p.serviceType || ''}</span></div><i data-lucide="chevron-left" class="text-gray-300 w-5"></i></div>`).join('');
+        function init() {
             lucide.createIcons();
-        }
-
-        async function renderGuards() {
-            const list = await db.guards.toArray();
-            document.getElementById('guardsList').innerHTML = list.map(g => `<div class="ios-card flex justify-between items-center"><div><strong>${g.type}</strong><br><span class="text-xs text-gray-500">${g.location || ''} | ניקוד: ${g.rank}</span></div><button onclick="deleteItem('guards', ${g.id})" class="text-red-400 p-2"><i data-lucide="trash-2" class="w-5"></i></button></div>`).join('');
-            lucide.createIcons();
-        }
-
-        async function renderDuties() {
-            const list = await db.duties.toArray();
-            document.getElementById('dutiesList').innerHTML = list.map(d => `<div class="ios-card flex justify-between items-center"><div><strong>${d.type}</strong><br><span class="text-xs text-gray-500">${d.location || ''} | ניקוד: ${d.rank}</span></div><button onclick="deleteItem('duties', ${d.id})" class="text-red-400 p-2"><i data-lucide="trash-2" class="w-5"></i></button></div>`).join('');
-            lucide.createIcons();
-        }
-
-        async function showPerson(id) {
-            const p = await db.people.get(id);
-            const execs = await db.executions.where('personalId').equals(id).toArray();
-            document.getElementById('personDetailsUI').innerHTML = `
-                <h2 class="text-3xl font-bold">${p.name}</h2>
-                <p class="text-gray-500">מ.א ${p.personalId} • ${p.section} • ${p.serviceType || ''}</p>
-                <div class="bg-blue-50 p-4 rounded-xl mt-4 text-sm leading-relaxed"><strong>פטורים:</strong><br>${p.exemptions || 'אין'}</div>`;
             
-            document.getElementById('personHistoryUI').innerHTML = execs.sort((a,b) => new Date(b.date) - new Date(a.date)).map(e => `
-                <div class="flex justify-between items-center py-2 border-b border-gray-50">
-                    <div>
-                        <span class="block font-bold text-gray-800 text-sm">${e.taskName}</span>
-                        <span class="text-[10px] text-gray-400">${e.date}</span>
-                    </div>
-                    <div class="flex items-center gap-3">
-                        <span class="font-bold text-blue-600">+${e.score}</span>
-                        <button onclick="deleteExecution(${e.id}, '${id}')" class="text-red-300 active:text-red-600 p-1">
-                            <i data-lucide="x-circle" class="w-5 h-5"></i>
-                        </button>
-                    </div>
-                </div>`).join('') || '<p class="text-gray-400 text-center py-4">אין היסטוריה רשומה</p>';
-            
-            lucide.createIcons();
-            document.getElementById('editPersonBtn').onclick = () => { closeAllModals(); setTimeout(() => startEditPerson(p), 100); };
-            document.getElementById('deletePersonBtn').onclick = async () => { if(confirm('למחוק איש?')) { await db.people.delete(id); await db.executions.where('personalId').equals(id).delete(); closeAllModals(); renderJustice(); renderPeople(); } };
-            openModal('personInfo');
-        }
+            const savedPin = localStorage.getItem('parnas_user_pin');
+            if (savedPin) {
+                document.getElementById('authScreen').style.display = 'none';
+            }
 
-        async function deleteExecution(execId, personId) {
-            if(confirm('למחוק משימה זו מההיסטוריה? (פעולה זו תעדכן את הניקוד)')) {
-                await db.executions.delete(execId);
-                await showPerson(personId); // רענון החלונית
-                await renderJustice(); // רענון הטבלה הראשית
+            fetchFromSheet();
+
+            if (window.location.search.includes('mode=tv')) {
+                document.getElementById('authScreen').style.display = 'none';
+                openTvMode();
             }
         }
 
-        function startEditPerson(person) {
-            editingPersonId = person.personalId;
-            document.getElementById('personModalTitle').innerText = "עריכת חייל";
-            document.getElementById('pId').value = person.personalId;
-            document.getElementById('pId').disabled = true;
-            document.getElementById('pName').value = person.name;
-            document.getElementById('pSection').value = person.section;
-            document.getElementById('pTeam').value = person.team;
-            document.getElementById('pService').value = person.serviceType || "";
-            document.getElementById('pExemptions').value = person.exemptions || "";
-            openModal('addPerson');
+        function handleLogin(e) {
+            e.preventDefault();
+            const pin = document.getElementById('pinInput').value.trim();
+            if (pin) {
+                localStorage.setItem('parnas_user_pin', pin);
+                document.getElementById('authScreen').style.display = 'none';
+            }
         }
 
-        async function updateDropdowns() {
-            const p = await db.people.toArray(); const g = await db.guards.toArray(); const d = await db.duties.toArray();
-            document.getElementById('execPerson').innerHTML = p.map(i => `<option value="${i.personalId}">${i.name}</option>`).join('');
-            let tasks = `<optgroup label="שמירות">` + g.map(i => `<option value="guard|${i.rank}|${i.type}">${i.type} (${i.rank})</option>`).join('') + `</optgroup>`;
-            tasks += `<optgroup label="תורנויות">` + d.map(i => `<option value="duty|${i.rank}|${i.type}">${i.type} (${i.rank})</option>`).join('') + `</optgroup>`;
-            document.getElementById('execTask').innerHTML = tasks;
+        function logout() {
+            localStorage.removeItem('parnas_user_pin');
+            location.reload();
         }
 
-        document.getElementById('personForm').onsubmit = async (e) => {
-            e.preventDefault();
-            const personData = {
-                personalId: document.getElementById('pId').value,
-                name: document.getElementById('pName').value,
-                section: document.getElementById('pSection').value,
-                team: document.getElementById('pTeam').value,
-                serviceType: document.getElementById('pService').value,
-                exemptions: document.getElementById('pExemptions').value
-            };
-            if (editingPersonId) { await db.people.update(editingPersonId, personData); } else { await db.people.add(personData); }
-            e.target.reset(); closeAllModals(); renderPeople(); renderJustice(); updateDropdowns();
-        };
+        function setLoading(isLoading) {
+            document.getElementById('syncLoader').classList.toggle('hidden', !isLoading);
+        }
 
-        document.getElementById('guardForm').onsubmit = async (e) => { e.preventDefault(); await db.guards.add({ type: document.getElementById('gType').value, location: document.getElementById('gLoc').value, rank: document.getElementById('gRank').value, armory: document.getElementById('gArm').value }); e.target.reset(); closeAllModals(); renderGuards(); updateDropdowns(); };
-        document.getElementById('dutyForm').onsubmit = async (e) => { e.preventDefault(); await db.duties.add({ type: document.getElementById('dType').value, location: document.getElementById('dLoc').value, rank: document.getElementById('dRank').value }); e.target.reset(); closeAllModals(); renderDuties(); updateDropdowns(); };
-        document.getElementById('execForm').onsubmit = async (e) => {
-            e.preventDefault();
-            const [cat, score, name] = document.getElementById('execTask').value.split('|');
-            await db.executions.add({
-                personalId: document.getElementById('execPerson').value,
-                score: score,
-                taskName: name,
-                category: cat,
-                date: document.getElementById('execDate').value
+        async function fetchFromSheet() {
+            setLoading(true);
+            try {
+                const res = await fetch(SCRIPT_URL);
+                const data = await res.json();
+                dbData = { active: data.active || [], archive: data.archive || [] };
+                renderActive();
+                renderArchive();
+                if (document.getElementById('tvScreen').style.display === 'block') {
+                    renderTvCards();
+                }
+            } catch (err) {
+                console.error("שגיאה במשיכת נתונים:", err);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        async function sendToSheet(payload) {
+            payload.pin = localStorage.getItem('parnas_user_pin');
+            setLoading(true);
+            try {
+                const res = await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await res.json();
+                if (result.status === "error") {
+                    alert("שגיאה: קוד ה-PIN שגוי!");
+                    setLoading(false);
+                    return false;
+                }
+                await fetchFromSheet();
+                return true;
+            } catch (err) {
+                alert("שגיאה בשמירת הנתונים מול גוגל");
+                setLoading(false);
+                return false;
+            }
+        }
+
+        function renderActive() {
+            const search = document.getElementById('activeSearch').value.toLowerCase();
+            const typeFilter = document.getElementById('typeFilter').value;
+            const dateFilter = document.getElementById('dateFilter').value;
+
+            let list = dbData.active.filter(item => {
+                const matchSearch = (item.donorName || '').toLowerCase().includes(search) || 
+                                    (item.blessingText || '').toLowerCase().includes(search);
+                const matchType = typeFilter === 'all' || item.blessingType === typeFilter;
+                const matchDate = !dateFilter || (dateFilter >= item.startDate && dateFilter <= item.endDate);
+                return matchSearch && matchType && matchDate;
             });
-            closeAllModals(); await renderJustice();
+
+            document.getElementById('activeList').innerHTML = list.map(item => `
+                <div class="ios-card flex justify-between items-start">
+                    <div class="flex-1 pl-3" onclick="startEditBlessing('${item.id}')">
+                        <span class="bg-blue-50 text-blue-600 text-[11px] font-bold px-2 py-0.5 rounded-md">${item.blessingType}</span>
+                        <div class="font-bold text-lg text-gray-900 mt-1">${item.blessingText}</div>
+                        <div class="text-xs text-gray-500 mt-1">נתרם ע"י: <strong>${item.donorName}</strong></div>
+                        <div class="text-[11px] text-gray-400 mt-2 flex items-center gap-1">
+                            <i data-lucide="calendar" class="w-3.5 h-3.5"></i> ${item.startDate} עד ${item.endDate}
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <button onclick="startEditBlessing('${item.id}')" class="text-gray-400 p-1.5 active:scale-90">
+                            <i data-lucide="edit-3" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteItem('active', '${item.id}')" class="text-red-400 p-1.5 active:scale-90">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('') || '<p class="text-center text-gray-400 mt-10">אין ברכות פעילות התואמות לסינון</p>';
+            lucide.createIcons();
+        }
+
+        function renderArchive() {
+            const search = document.getElementById('archiveSearch').value.toLowerCase();
+            let list = dbData.archive.filter(item => 
+                (item.donorName || '').toLowerCase().includes(search) || 
+                (item.blessingText || '').toLowerCase().includes(search)
+            );
+
+            document.getElementById('archiveList').innerHTML = list.map(item => `
+                <div class="ios-card flex justify-between items-center">
+                    <div class="flex-1 pl-3">
+                        <div class="text-xs text-gray-400 font-bold">${item.donorName} • ${item.blessingType}</div>
+                        <div class="font-bold text-gray-800 text-sm mt-0.5">${item.blessingText}</div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="reuseFromArchive('${item.id}')" class="bg-blue-50 text-blue-600 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1 active:bg-blue-100">
+                            <i data-lucide="copy-plus" class="w-4 h-4"></i> שכפל
+                        </button>
+                        <button onclick="deleteItem('archive', '${item.id}')" class="text-red-300 p-2 active:text-red-500">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('') || '<p class="text-center text-gray-400 mt-10">הארכיון ריק</p>';
+            lucide.createIcons();
+        }
+
+        function setDefaultDates() {
+            const today = new Date().toISOString().slice(0, 10);
+            const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+            document.getElementById('startDate').value = today;
+            document.getElementById('endDate').value = nextWeek;
+        }
+
+        function openNewBlessingModal() {
+            document.getElementById('blessingForm').reset();
+            document.getElementById('editId').value = "";
+            document.getElementById('fromArchiveFlag').value = "";
+            document.getElementById('modalTitle').innerText = "הוספת ברכה חדשה";
+            setDefaultDates();
+            openModal('blessing');
+        }
+
+        function startEditBlessing(id) {
+            const item = dbData.active.find(a => a.id.toString() === id.toString());
+            if (!item) return;
+            document.getElementById('editId').value = item.id;
+            document.getElementById('fromArchiveFlag').value = "true";
+            document.getElementById('donorName').value = item.donorName;
+            document.getElementById('blessingType').value = item.blessingType;
+            document.getElementById('blessingText').value = item.blessingText;
+            document.getElementById('startDate').value = item.startDate;
+            document.getElementById('endDate').value = item.endDate;
+            document.getElementById('modalTitle').innerText = "עריכת ברכה קיימת";
+            openModal('blessing');
+        }
+
+        function reuseFromArchive(archiveId) {
+            const item = dbData.archive.find(a => a.id.toString() === archiveId.toString());
+            if (!item) return;
+            document.getElementById('editId').value = "";
+            document.getElementById('fromArchiveFlag').value = "true";
+            document.getElementById('donorName').value = item.donorName;
+            document.getElementById('blessingType').value = item.blessingType;
+            document.getElementById('blessingText').value = item.blessingText;
+            setDefaultDates();
+            document.getElementById('modalTitle').innerText = "שכפול מהארכיון (בחר תאריך חדש)";
+            openModal('blessing');
+        }
+
+        document.getElementById('blessingForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('saveBtn');
+            btn.disabled = true;
+            btn.innerText = "שומר ב-Google Sheets...";
+
+            const editId = document.getElementById('editId').value;
+            const payload = {
+                action: editId ? "edit" : "add",
+                id: editId,
+                donorName: document.getElementById('donorName').value,
+                blessingType: document.getElementById('blessingType').value,
+                blessingText: document.getElementById('blessingText').value,
+                startDate: document.getElementById('startDate').value,
+                endDate: document.getElementById('endDate').value,
+                fromArchive: document.getElementById('fromArchiveFlag').value === "true"
+            };
+
+            const ok = await sendToSheet(payload);
+            btn.disabled = false;
+            btn.innerText = "שמור בלוח";
+
+            if (ok) {
+                closeAllModals();
+                switchTab('activeTab');
+            }
         };
+
+        async function deleteItem(target, id) {
+            const msg = target === 'archive' ? 'למחוק לצמיתות מהארכיון?' : 'להסיר מהלוח הפעיל? (הברכה תישאר בארכיון)';
+            if (confirm(msg)) {
+                await sendToSheet({ action: 'delete', target: target, id: id });
+            }
+        }
+
+        function renderTvCards() {
+            const today = new Date().toISOString().slice(0, 10);
+            document.getElementById('tvDateDisplay').innerText = new Date().toLocaleDateString('he-IL', {
+                weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+            });
+
+            let validItems = dbData.active.filter(item => today >= item.startDate && today <= item.endDate);
+            if (validItems.length === 0) validItems = dbData.active;
+
+            document.getElementById('tvTrack').innerHTML = validItems.map(item => `
+                <div class="tv-card">
+                    <div class="text-amber-400 text-3xl font-bold mb-3">${item.blessingType}</div>
+                    <div class="text-5xl font-black text-white leading-tight my-4">${item.blessingText}</div>
+                    <div class="text-slate-300 text-2xl mt-4">נתרם ע"י: <span class="text-amber-300 font-bold">${item.donorName}</span></div>
+                </div>
+            `).join('') || '<div class="text-center text-3xl text-slate-400 mt-20">אין ברכות פעילות להצגה כעת</div>';
+        }
+
+        function openTvMode() {
+            document.getElementById('tvScreen').style.display = 'block';
+            renderTvCards();
+            if (!tvInterval) {
+                tvInterval = setInterval(fetchFromSheet, 180000);
+            }
+        }
+
+        function closeTvMode() {
+            document.getElementById('tvScreen').style.display = 'none';
+            if (tvInterval) {
+                clearInterval(tvInterval);
+                tvInterval = null;
+            }
+        }
 
         function switchTab(id) {
             document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
             document.querySelectorAll('nav button').forEach(b => b.classList.replace('text-blue-600', 'text-gray-400'));
             document.getElementById(id).classList.add('active');
             document.getElementById('btn-' + id).classList.replace('text-gray-400', 'text-blue-600');
-            document.getElementById('page-title').innerText = {justice:'טבלת צדק', people:'אנשים', guards:'שמירות', duties:'תורנויות'}[id];
-            if(id === 'guards') renderGuards(); if(id === 'duties') renderDuties(); if(id === 'people') renderPeople(); if(id === 'justice') renderJustice();
+            document.getElementById('page-title').innerText = id === 'activeTab' ? 'ברכות השבוע' : 'ארכיון ברכות';
             lucide.createIcons();
         }
 
-        async function deleteItem(table, id) { if(confirm('למחוק?')) { await db[table].delete(id); renderGuards(); renderDuties(); updateDropdowns(); } }
-        function openModal(id) { document.getElementById(id + 'Modal').style.display = 'block'; lucide.createIcons(); }
-        function closeAllModals() { document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'); editingPersonId = null; document.getElementById('pId').disabled = false; document.getElementById('personModalTitle').innerText = "הוספת חייל"; }
-        function closeModalOnBackdrop(e) { if(e.target.classList.contains('modal')) closeAllModals(); }
+        function openModal(name) { document.getElementById(name + 'Modal').style.display = 'block'; lucide.createIcons(); }
+        function closeAllModals() { document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'); }
+        function closeModalOnBackdrop(e) { if (e.target.classList.contains('modal')) closeAllModals(); }
 
         window.onload = init;
     </script>
