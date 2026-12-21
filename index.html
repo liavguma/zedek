@@ -30,12 +30,55 @@
         .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
         .modal-content { position: absolute; bottom: 0; width: 100%; background: white; border-radius: 20px 20px 0 0; padding: 20px; max-height: 90vh; overflow-y: auto; padding-bottom: calc(env(safe-area-inset-bottom) + 60px); }
         
-        input, select, textarea { width: 100%; border: 1px solid #ddd; padding: 14px; border-radius: 12px; background: #f9f9f9; margin-bottom: 12px; font-size: 16px; outline: none; }
-        input:focus { border-color: var(--ios-blue); }
+        input:not([type="checkbox"]), select, textarea { width: 100%; border: 1px solid #ddd; padding: 14px; border-radius: 12px; background: #f9f9f9; margin-bottom: 12px; font-size: 16px; outline: none; }
+        input:not([type="checkbox"]):focus { border-color: var(--ios-blue); }
         .btn-primary { background: var(--ios-blue); color: white; padding: 16px; border-radius: 14px; font-weight: bold; width: 100%; transition: opacity 0.2s; }
         .btn-primary:active { opacity: 0.7; }
         
         nav { padding-bottom: env(safe-area-inset-bottom); }
+
+        .qual-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 9999px;
+            line-height: 1.4;
+        }
+        .qual-hova { background: #DBEAFE; color: #1D4ED8; border: 1px solid #BFDBFE; }
+        .qual-keva { background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; }
+
+        .qual-checkbox-card {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 11px;
+            border-radius: 10px;
+            border: 1px solid #E5E7EB;
+            background: #FAFAFA;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.15s ease;
+        }
+        .qual-checkbox-card:has(input:checked) {
+            background: #EFF6FF;
+            border-color: #3B82F6;
+        }
+        .qual-checkbox-card.keva:has(input:checked) {
+            background: #FFFBEB;
+            border-color: #F59E0B;
+        }
+        .qual-checkbox-card input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: #2563EB;
+            flex-shrink: 0;
+        }
+        .qual-checkbox-card.keva input[type="checkbox"] {
+            accent-color: #D97706;
+        }
     </style>
 </head>
 <body>
@@ -73,8 +116,20 @@
                         <option value="אחר">אחר</option>
                     </select>
                 </div>
-                <input type="text" id="justiceFilter" oninput="renderJustice()" placeholder="חיפוש חופשי (שם/מדור...)" class="shadow-sm">
+                <div class="flex gap-2">
+                    <select id="qualFilter" onchange="renderJustice()" class="flex-1 shadow-sm text-sm">
+                        <option value="all">סינון לפי כשירות שמירה (הכל)</option>
+                    </select>
+                </div>
+                <input type="text" id="justiceFilter" oninput="renderJustice()" placeholder="חיפוש חופשי (שם/מ.א/מדור/כשירות...)" class="shadow-sm">
             </div>
+
+            <div class="flex flex-wrap gap-2 mb-3 text-[11px] text-gray-600 items-center">
+                <span class="font-bold">מקרא צבעים:</span>
+                <span class="qual-chip qual-hova">חובה</span>
+                <span class="qual-chip qual-keva">קבע</span>
+            </div>
+
             <div id="justiceList"></div>
         </section>
 
@@ -108,7 +163,21 @@
         <button onclick="switchTab('duties')" id="btn-duties" class="flex flex-col items-center"><i data-lucide="coffee"></i><span class="text-[10px] mt-1 font-bold">תורנויות</span></button>
     </nav>
 
-    <div id="addExecutionModal" class="modal" onclick="closeModalOnBackdrop(event)"><div class="modal-content"><h2 class="text-xl font-bold mb-4 border-b pb-2 text-center">שיבוץ חדש</h2><form id="execForm"><label class="text-xs text-gray-500 px-1">מי החייל?</label><select id="execPerson" required></select><label class="text-xs text-gray-500 px-1">מה המשימה?</label><select id="execTask" required></select><label class="text-xs text-gray-500 px-1">תאריך</label><input type="date" id="execDate" required><button type="submit" class="btn-primary mt-4">שמור שיבוץ</button><button type="button" onclick="closeAllModals()" class="w-full py-4 text-gray-400">ביטול</button></form></div></div>
+    <div id="addExecutionModal" class="modal" onclick="closeModalOnBackdrop(event)">
+        <div class="modal-content">
+            <h2 class="text-xl font-bold mb-4 border-b pb-2 text-center">שיבוץ חדש</h2>
+            <form id="execForm">
+                <label class="text-xs text-gray-500 px-1">מי החייל?</label>
+                <select id="execPerson" required onchange="updateTaskDropdownForPerson()"></select>
+                <label class="text-xs text-gray-500 px-1">מה המשימה?</label>
+                <select id="execTask" required></select>
+                <label class="text-xs text-gray-500 px-1">תאריך</label>
+                <input type="date" id="execDate" required>
+                <button type="submit" class="btn-primary mt-4">שמור שיבוץ</button>
+                <button type="button" onclick="closeAllModals()" class="w-full py-4 text-gray-400">ביטול</button>
+            </form>
+        </div>
+    </div>
     
     <div id="addPersonModal" class="modal" onclick="closeModalOnBackdrop(event)">
         <div class="modal-content">
@@ -124,6 +193,28 @@
                     <option value="קבע">קבע</option>
                     <option value="אחר">אחר</option>
                 </select>
+
+                <div class="mb-4 border rounded-2xl p-3 bg-gray-50/70">
+                    <div class="flex justify-between items-center mb-2">
+                        <label class="text-sm font-bold text-gray-800">כשירות לשמירות</label>
+                        <div class="flex gap-2 text-[11px]">
+                            <button type="button" onclick="setAllQualifications(true)" class="text-blue-600 font-semibold">בחר הכל</button>
+                            <span class="text-gray-300">|</span>
+                            <button type="button" onclick="setAllQualifications(false)" class="text-gray-500">נקה</button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="text-[11px] font-bold text-blue-700 mb-1.5">חובה</div>
+                        <div id="hovaCheckboxes" class="grid grid-cols-2 gap-1.5 text-xs"></div>
+                    </div>
+
+                    <div>
+                        <div class="text-[11px] font-bold text-amber-700 mb-1.5">קבע</div>
+                        <div id="kevaCheckboxes" class="grid grid-cols-2 gap-1.5 text-xs"></div>
+                    </div>
+                </div>
+
                 <textarea id="pExemptions" placeholder="פטורים..."></textarea>
                 <button type="submit" class="btn-primary">שמור</button>
                 <button type="button" onclick="closeAllModals()" class="w-full py-2 text-gray-400">ביטול</button>
@@ -150,6 +241,43 @@
     </div>
 
     <script>
+        const GUARD_QUALIFICATIONS = {
+            hova: [
+                'מאייש מצוב',
+                'סמבצ מצוב',
+                'נשק לוטם',
+                'סמבצ לוטם',
+                'סמבצ עתודה לוטם',
+                'נשק ידין'
+            ],
+            keva: [
+                'קצין תורן מצוב',
+                'נגד תורן מצוב',
+                'קצין תורן לוטם',
+                'נגד תורן לוטם',
+                'קצין תורן ידין',
+                'מפקד תורן ידין',
+                'תורן שער ידין'
+            ]
+        };
+
+        const QUAL_COLOR_MAP = {
+            'מאייש מצוב': 'bg-sky-100 text-sky-800 border-sky-200',
+            'סמבצ מצוב': 'bg-blue-100 text-blue-800 border-blue-200',
+            'נשק לוטם': 'bg-indigo-100 text-indigo-800 border-indigo-200',
+            'סמבצ לוטם': 'bg-cyan-100 text-cyan-800 border-cyan-200',
+            'סמבצ עתודה לוטם': 'bg-teal-100 text-teal-800 border-teal-200',
+            'נשק ידין': 'bg-violet-100 text-violet-800 border-violet-200',
+
+            'קצין תורן מצוב': 'bg-amber-100 text-amber-800 border-amber-200',
+            'נגד תורן מצוב': 'bg-orange-100 text-orange-800 border-orange-200',
+            'קצין תורן לוטם': 'bg-yellow-100 text-yellow-800 border-yellow-200',
+            'נגד תורן לוטם': 'bg-rose-100 text-rose-800 border-rose-200',
+            'קצין תורן ידין': 'bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200',
+            'מפקד תורן ידין': 'bg-purple-100 text-purple-800 border-purple-200',
+            'תורן שער ידין': 'bg-lime-100 text-lime-800 border-lime-200'
+        };
+
         const db = new Dexie("JusticeAppV1");
         db.version(2).stores({
             people: 'personalId, name, section, team, serviceType, exemptions',
@@ -157,10 +285,77 @@
             duties: '++id, type, location, rank',
             executions: '++id, taskId, personalId, date, category, score, taskName'
         });
+        db.version(3).stores({
+            people: 'personalId, name, section, team, serviceType, exemptions, *qualifications',
+            guards: '++id, type, location, rank',
+            duties: '++id, type, location, rank',
+            executions: '++id, taskId, personalId, date, category, score, taskName'
+        });
 
         let editingPersonId = null;
 
-        async function init() { lucide.createIcons(); await renderJustice(); updateDropdowns(); }
+        function buildQualificationCheckboxes() {
+            const hovaContainer = document.getElementById('hovaCheckboxes');
+            const kevaContainer = document.getElementById('kevaCheckboxes');
+
+            hovaContainer.innerHTML = GUARD_QUALIFICATIONS.hova.map(q => `
+                <label class="qual-checkbox-card hova">
+                    <input type="checkbox" name="qualCheckbox" value="${q}">
+                    <span class="leading-tight font-medium text-gray-800">${q}</span>
+                </label>
+            `).join('');
+
+            kevaContainer.innerHTML = GUARD_QUALIFICATIONS.keva.map(q => `
+                <label class="qual-checkbox-card keva">
+                    <input type="checkbox" name="qualCheckbox" value="${q}">
+                    <span class="leading-tight font-medium text-gray-800">${q}</span>
+                </label>
+            `).join('');
+
+            const filterSelect = document.getElementById('qualFilter');
+            const allOptions = [
+                `<optgroup label="חובה">` + GUARD_QUALIFICATIONS.hova.map(q => `<option value="${q}">${q}</option>`).join('') + `</optgroup>`,
+                `<optgroup label="קבע">` + GUARD_QUALIFICATIONS.keva.map(q => `<option value="${q}">${q}</option>`).join('') + `</optgroup>`
+            ].join('');
+            filterSelect.innerHTML = `<option value="all">סינון לפי כשירות שמירה (הכל)</option>` + allOptions;
+        }
+
+        function getSelectedQualifications() {
+            return Array.from(document.querySelectorAll('input[name="qualCheckbox"]:checked')).map(cb => cb.value);
+        }
+
+        function setSelectedQualifications(quals = []) {
+            const set = new Set(Array.isArray(quals) ? quals : []);
+            document.querySelectorAll('input[name="qualCheckbox"]').forEach(cb => {
+                cb.checked = set.has(cb.value);
+            });
+        }
+
+        function setAllQualifications(checked) {
+            document.querySelectorAll('input[name="qualCheckbox"]').forEach(cb => {
+                cb.checked = checked;
+            });
+        }
+
+        function renderQualificationBadges(quals = [], compact = false) {
+            if (!Array.isArray(quals) || quals.length === 0) {
+                return `<span class="text-[10px] text-gray-400">לא סומנו כשירותות</span>`;
+            }
+            return `<div class="flex flex-wrap gap-1 mt-1.5">` + quals.map(q => {
+                const colorClass = QUAL_COLOR_MAP[q] || (GUARD_QUALIFICATIONS.keva.includes(q)
+                    ? 'bg-amber-100 text-amber-800 border-amber-200'
+                    : 'bg-blue-100 text-blue-800 border-blue-200');
+                return `<span class="qual-chip border ${colorClass}">${q}</span>`;
+            }).join('') + `</div>`;
+        }
+
+        async function init() {
+            buildQualificationCheckboxes();
+            lucide.createIcons();
+            await renderJustice();
+            await updateDropdowns();
+            document.getElementById('execDate').valueAsDate = new Date();
+        }
 
         async function exportData() {
             const data = {
@@ -186,7 +381,12 @@
                     const data = JSON.parse(e.target.result);
                     if (confirm("ייבוא יחליף את כל הנתונים הקיימים. להמשיך?")) {
                         await db.people.clear(); await db.guards.clear(); await db.duties.clear(); await db.executions.clear();
-                        await db.people.bulkAdd(data.people || []);
+                        const normalizedPeople = (data.people || []).map(p => ({
+                            ...p,
+                            personalId: String(p.personalId),
+                            qualifications: Array.isArray(p.qualifications) ? p.qualifications : []
+                        }));
+                        await db.people.bulkAdd(normalizedPeople);
                         await db.guards.bulkAdd(data.guards || []);
                         await db.duties.bulkAdd(data.duties || []);
                         await db.executions.bulkAdd(data.executions || []);
@@ -198,34 +398,45 @@
         }
 
         async function renderJustice() {
-            const searchFilter = document.getElementById('justiceFilter').value.toLowerCase();
+            const searchFilter = document.getElementById('justiceFilter').value.toLowerCase().trim();
             const sort = document.getElementById('justiceSort').value;
             const serviceFilter = document.getElementById('serviceFilter').value;
+            const qualFilter = document.getElementById('qualFilter').value;
             const people = await db.people.toArray();
             const execs = await db.executions.toArray();
 
             let data = people.map(p => {
-                const pExecs = execs.filter(e => e.personalId == p.personalId);
+                const quals = Array.isArray(p.qualifications) ? p.qualifications : [];
+                const pExecs = execs.filter(e => String(e.personalId) === String(p.personalId));
                 const gScore = pExecs.filter(e => e.category === 'guard').reduce((s, e) => s + Number(e.score), 0);
                 const dScore = pExecs.filter(e => e.category === 'duty').reduce((s, e) => s + Number(e.score), 0);
-                return { ...p, gScore, dScore, total: gScore + dScore };
+                return { ...p, qualifications: quals, gScore, dScore, total: gScore + dScore };
             });
 
-            if(searchFilter) data = data.filter(p => p.name.includes(searchFilter) || p.personalId.toString().includes(searchFilter));
-            if(serviceFilter !== 'all') data = data.filter(p => p.serviceType === serviceFilter);
-            data.sort((a,b) => sort === 'totalDesc' ? b.total - a.total : a.total - b.total);
+            if (searchFilter) {
+                data = data.filter(p =>
+                    (p.name || '').toLowerCase().includes(searchFilter) ||
+                    String(p.personalId).includes(searchFilter) ||
+                    (p.section || '').toLowerCase().includes(searchFilter) ||
+                    p.qualifications.some(q => q.toLowerCase().includes(searchFilter))
+                );
+            }
+            if (serviceFilter !== 'all') data = data.filter(p => p.serviceType === serviceFilter);
+            if (qualFilter !== 'all') data = data.filter(p => p.qualifications.includes(qualFilter));
+            data.sort((a, b) => sort === 'totalDesc' ? b.total - a.total : a.total - b.total);
 
             document.getElementById('justiceList').innerHTML = data.map(p => `
-                <div class="ios-card flex justify-between items-center active:bg-gray-50 transition" onclick="showPerson('${p.personalId}')">
-                    <div class="flex-1">
+                <div class="ios-card flex justify-between items-start gap-3 active:bg-gray-50 transition" onclick="showPerson('${p.personalId}')">
+                    <div class="flex-1 min-w-0">
                         <div class="font-bold text-lg text-gray-900">${p.name}</div>
                         <div class="text-xs text-gray-400">${p.section} | ${p.serviceType || ''}</div>
-                        <div class="flex gap-3 mt-1 text-[10px] text-gray-500 font-medium">
+                        <div class="flex gap-2 mt-1 text-[10px] text-gray-500 font-medium">
                            <span class="bg-gray-100 px-1.5 py-0.5 rounded">שמירה: ${p.gScore}</span>
                            <span class="bg-gray-100 px-1.5 py-0.5 rounded">תורנות: ${p.dScore}</span>
                         </div>
+                        ${renderQualificationBadges(p.qualifications, true)}
                     </div>
-                    <div class="text-left flex flex-col items-end">
+                    <div class="text-left flex flex-col items-end shrink-0">
                         <span class="text-[9px] text-gray-400 uppercase font-bold">סה"כ</span>
                         <div class="text-2xl font-black text-blue-600 leading-none">${p.total}</div>
                     </div>
@@ -233,10 +444,23 @@
         }
 
         async function renderPeople() {
-            const filter = document.getElementById('peopleFilter').value.toLowerCase();
+            const filter = document.getElementById('peopleFilter').value.toLowerCase().trim();
             const people = await db.people.toArray();
-            const filtered = people.filter(p => p.name.toLowerCase().includes(filter) || p.personalId.toString().includes(filter));
-            document.getElementById('peopleList').innerHTML = filtered.map(p => `<div class="ios-card flex justify-between items-center" onclick="showPerson('${p.personalId}')"><div><strong>${p.name}</strong><br><span class="text-xs text-gray-500">${p.personalId} | ${p.serviceType || ''}</span></div><i data-lucide="chevron-left" class="text-gray-300 w-5"></i></div>`).join('');
+            const filtered = people.filter(p => {
+                const quals = Array.isArray(p.qualifications) ? p.qualifications : [];
+                return (p.name || '').toLowerCase().includes(filter) ||
+                    String(p.personalId).includes(filter) ||
+                    quals.some(q => q.toLowerCase().includes(filter));
+            });
+            document.getElementById('peopleList').innerHTML = filtered.map(p => `
+                <div class="ios-card flex justify-between items-start gap-3" onclick="showPerson('${p.personalId}')">
+                    <div class="flex-1 min-w-0">
+                        <strong>${p.name}</strong><br>
+                        <span class="text-xs text-gray-500">${p.personalId} | ${p.section || ''} | ${p.serviceType || ''}</span>
+                        ${renderQualificationBadges(p.qualifications, true)}
+                    </div>
+                    <i data-lucide="chevron-left" class="text-gray-300 w-5 shrink-0 mt-1"></i>
+                </div>`).join('') || '<p class="text-center text-gray-400 mt-10">אין חיילים רשומים</p>';
             lucide.createIcons();
         }
 
@@ -253,14 +477,21 @@
         }
 
         async function showPerson(id) {
-            const p = await db.people.get(id);
-            const execs = await db.executions.where('personalId').equals(id).toArray();
+            const p = await db.people.get(String(id));
+            if (!p) return;
+            const quals = Array.isArray(p.qualifications) ? p.qualifications : [];
+            const execs = await db.executions.where('personalId').equals(String(id)).toArray();
+
             document.getElementById('personDetailsUI').innerHTML = `
                 <h2 class="text-3xl font-bold">${p.name}</h2>
                 <p class="text-gray-500">מ.א ${p.personalId} • ${p.section} • ${p.serviceType || ''}</p>
+                <div class="mt-4">
+                    <div class="text-xs font-bold text-gray-600 mb-1">כשירות לשמירות:</div>
+                    ${renderQualificationBadges(quals)}
+                </div>
                 <div class="bg-blue-50 p-4 rounded-xl mt-4 text-sm leading-relaxed"><strong>פטורים:</strong><br>${p.exemptions || 'אין'}</div>`;
             
-            document.getElementById('personHistoryUI').innerHTML = execs.sort((a,b) => new Date(b.date) - new Date(a.date)).map(e => `
+            document.getElementById('personHistoryUI').innerHTML = execs.sort((a, b) => new Date(b.date) - new Date(a.date)).map(e => `
                 <div class="flex justify-between items-center py-2 border-b border-gray-50">
                     <div>
                         <span class="block font-bold text-gray-800 text-sm">${e.taskName}</span>
@@ -268,7 +499,7 @@
                     </div>
                     <div class="flex items-center gap-3">
                         <span class="font-bold text-blue-600">+${e.score}</span>
-                        <button onclick="deleteExecution(${e.id}, '${id}')" class="text-red-300 active:text-red-600 p-1">
+                        <button onclick="deleteExecution(${e.id}, '${p.personalId}')" class="text-red-300 active:text-red-600 p-1">
                             <i data-lucide="x-circle" class="w-5 h-5"></i>
                         </button>
                     </div>
@@ -276,20 +507,26 @@
             
             lucide.createIcons();
             document.getElementById('editPersonBtn').onclick = () => { closeAllModals(); setTimeout(() => startEditPerson(p), 100); };
-            document.getElementById('deletePersonBtn').onclick = async () => { if(confirm('למחוק איש?')) { await db.people.delete(id); await db.executions.where('personalId').equals(id).delete(); closeAllModals(); renderJustice(); renderPeople(); } };
+            document.getElementById('deletePersonBtn').onclick = async () => {
+                if (confirm('למחוק איש?')) {
+                    await db.people.delete(String(p.personalId));
+                    await db.executions.where('personalId').equals(String(p.personalId)).delete();
+                    closeAllModals(); renderJustice(); renderPeople(); updateDropdowns();
+                }
+            };
             openModal('personInfo');
         }
 
         async function deleteExecution(execId, personId) {
-            if(confirm('למחוק משימה זו מההיסטוריה? (פעולה זו תעדכן את הניקוד)')) {
+            if (confirm('למחוק משימה זו מההיסטוריה? (פעולה זו תעדכן את הניקוד)')) {
                 await db.executions.delete(execId);
-                await showPerson(personId); // רענון החלונית
-                await renderJustice(); // רענון הטבלה הראשית
+                await showPerson(personId);
+                await renderJustice();
             }
         }
 
         function startEditPerson(person) {
-            editingPersonId = person.personalId;
+            editingPersonId = String(person.personalId);
             document.getElementById('personModalTitle').innerText = "עריכת חייל";
             document.getElementById('pId').value = person.personalId;
             document.getElementById('pId').disabled = true;
@@ -298,13 +535,29 @@
             document.getElementById('pTeam').value = person.team;
             document.getElementById('pService').value = person.serviceType || "";
             document.getElementById('pExemptions').value = person.exemptions || "";
+            setSelectedQualifications(person.qualifications || []);
             openModal('addPerson');
         }
 
         async function updateDropdowns() {
-            const p = await db.people.toArray(); const g = await db.guards.toArray(); const d = await db.duties.toArray();
+            const p = await db.people.toArray();
             document.getElementById('execPerson').innerHTML = p.map(i => `<option value="${i.personalId}">${i.name}</option>`).join('');
-            let tasks = `<optgroup label="שמירות">` + g.map(i => `<option value="guard|${i.rank}|${i.type}">${i.type} (${i.rank})</option>`).join('') + `</optgroup>`;
+            await updateTaskDropdownForPerson();
+        }
+
+        async function updateTaskDropdownForPerson() {
+            const selectedPersonId = document.getElementById('execPerson').value;
+            const person = selectedPersonId ? await db.people.get(String(selectedPersonId)) : null;
+            const quals = new Set((person && Array.isArray(person.qualifications)) ? person.qualifications : []);
+
+            const g = await db.guards.toArray();
+            const d = await db.duties.toArray();
+
+            let tasks = `<optgroup label="שמירות">` + g.map(i => {
+                const isQualified = quals.size === 0 || quals.has(i.type);
+                const suffix = (quals.size > 0 && !isQualified) ? ' (לא מסומן ככשיר)' : '';
+                return `<option value="guard|${i.rank}|${i.type}">${i.type} (${i.rank})${suffix}</option>`;
+            }).join('') + `</optgroup>`;
             tasks += `<optgroup label="תורנויות">` + d.map(i => `<option value="duty|${i.rank}|${i.type}">${i.type} (${i.rank})</option>`).join('') + `</optgroup>`;
             document.getElementById('execTask').innerHTML = tasks;
         }
@@ -312,15 +565,25 @@
         document.getElementById('personForm').onsubmit = async (e) => {
             e.preventDefault();
             const personData = {
-                personalId: document.getElementById('pId').value,
+                personalId: String(document.getElementById('pId').value),
                 name: document.getElementById('pName').value,
                 section: document.getElementById('pSection').value,
                 team: document.getElementById('pTeam').value,
                 serviceType: document.getElementById('pService').value,
+                qualifications: getSelectedQualifications(),
                 exemptions: document.getElementById('pExemptions').value
             };
-            if (editingPersonId) { await db.people.update(editingPersonId, personData); } else { await db.people.add(personData); }
-            e.target.reset(); closeAllModals(); renderPeople(); renderJustice(); updateDropdowns();
+            if (editingPersonId) {
+                await db.people.update(editingPersonId, personData);
+            } else {
+                await db.people.add(personData);
+            }
+            e.target.reset();
+            setAllQualifications(false);
+            closeAllModals();
+            renderPeople();
+            renderJustice();
+            updateDropdowns();
         };
 
         document.getElementById('guardForm').onsubmit = async (e) => { e.preventDefault(); await db.guards.add({ type: document.getElementById('gType').value, location: document.getElementById('gLoc').value, rank: document.getElementById('gRank').value, armory: document.getElementById('gArm').value }); e.target.reset(); closeAllModals(); renderGuards(); updateDropdowns(); };
@@ -329,13 +592,14 @@
             e.preventDefault();
             const [cat, score, name] = document.getElementById('execTask').value.split('|');
             await db.executions.add({
-                personalId: document.getElementById('execPerson').value,
+                personalId: String(document.getElementById('execPerson').value),
                 score: score,
                 taskName: name,
                 category: cat,
                 date: document.getElementById('execDate').value
             });
-            closeAllModals(); await renderJustice();
+            closeAllModals();
+            await renderJustice();
         };
 
         function switchTab(id) {
@@ -349,8 +613,22 @@
         }
 
         async function deleteItem(table, id) { if(confirm('למחוק?')) { await db[table].delete(id); renderGuards(); renderDuties(); updateDropdowns(); } }
-        function openModal(id) { document.getElementById(id + 'Modal').style.display = 'block'; lucide.createIcons(); }
-        function closeAllModals() { document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'); editingPersonId = null; document.getElementById('pId').disabled = false; document.getElementById('personModalTitle').innerText = "הוספת חייל"; }
+        function openModal(id) {
+            if (id === 'addPerson' && !editingPersonId) {
+                setAllQualifications(false);
+            }
+            if (id === 'addExecution') {
+                updateDropdowns();
+            }
+            document.getElementById(id + 'Modal').style.display = 'block';
+            lucide.createIcons();
+        }
+        function closeAllModals() {
+            document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
+            editingPersonId = null;
+            document.getElementById('pId').disabled = false;
+            document.getElementById('personModalTitle').innerText = "הוספת חייל";
+        }
         function closeModalOnBackdrop(e) { if(e.target.classList.contains('modal')) closeAllModals(); }
 
         window.onload = init;
