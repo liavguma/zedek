@@ -222,6 +222,34 @@
         </div>
     </div>
 
+    <!-- מודל ייעודי לעריכת כשירות מהירה לכל חייל -->
+    <div id="editQualModal" class="modal" onclick="closeModalOnBackdrop(event)">
+        <div class="modal-content">
+            <h2 id="editQualTitle" class="text-xl font-bold mb-1">עריכת כשירות לשמירות</h2>
+            <p id="editQualSubtitle" class="text-xs text-gray-500 mb-4 border-b pb-3"></p>
+            <form id="editQualForm">
+                <div class="flex justify-end gap-2 text-[11px] mb-2">
+                    <button type="button" onclick="setAllQuickQualifications(true)" class="text-blue-600 font-semibold">בחר הכל</button>
+                    <span class="text-gray-300">|</span>
+                    <button type="button" onclick="setAllQuickQualifications(false)" class="text-gray-500">נקה</button>
+                </div>
+
+                <div class="mb-3">
+                    <div class="text-[11px] font-bold text-blue-700 mb-1.5">חובה</div>
+                    <div id="quickHovaCheckboxes" class="grid grid-cols-2 gap-1.5 text-xs"></div>
+                </div>
+
+                <div class="mb-5">
+                    <div class="text-[11px] font-bold text-amber-700 mb-1.5">קבע</div>
+                    <div id="quickKevaCheckboxes" class="grid grid-cols-2 gap-1.5 text-xs"></div>
+                </div>
+
+                <button type="submit" class="btn-primary">שמור כשירות</button>
+                <button type="button" onclick="closeAllModals()" class="w-full py-3 text-gray-400">ביטול</button>
+            </form>
+        </div>
+    </div>
+
     <div id="addGuardModal" class="modal" onclick="closeModalOnBackdrop(event)"><div class="modal-content"><h2 class="text-xl font-bold mb-4 border-b pb-2 text-center">הגדרת שמירה</h2><form id="guardForm"><input type="text" id="gType" placeholder="שם השמירה" required><input type="text" id="gLoc" placeholder="מיקום"><input type="number" id="gRank" placeholder="ניקוד" required><input type="text" id="gArm" placeholder="מחסן נשק"><button type="submit" class="btn-primary">שמור</button></form></div></div>
     <div id="addDutyModal" class="modal" onclick="closeModalOnBackdrop(event)"><div class="modal-content"><h2 class="text-xl font-bold mb-4 border-b pb-2 text-center">הגדרת תורנות</h2><form id="dutyForm"><input type="text" id="dType" placeholder="שם התורנות" required><input type="text" id="dLoc" placeholder="מיקום"><input type="number" id="dRank" placeholder="ניקוד" required><button type="submit" class="btn-primary">שמור</button></form></div></div>
     
@@ -229,6 +257,7 @@
         <div class="modal-content">
             <div id="personDetailsUI"></div>
             <div class="mt-4 flex gap-2">
+                <button id="editQualBtn" class="flex-1 bg-blue-50 py-3 rounded-xl font-bold text-blue-700 active:bg-blue-100">ערוך כשירות</button>
                 <button id="editPersonBtn" class="flex-1 bg-gray-100 py-3 rounded-xl font-bold text-gray-700 active:bg-gray-200">ערוך פרטים</button>
             </div>
             <div class="mt-6">
@@ -293,24 +322,23 @@
         });
 
         let editingPersonId = null;
+        let editingQualPersonId = null;
+
+        function buildCheckboxGroup(containerId, items, nameAttr, extraClass = '') {
+            document.getElementById(containerId).innerHTML = items.map(q => `
+                <label class="qual-checkbox-card ${extraClass}">
+                    <input type="checkbox" name="${nameAttr}" value="${q}">
+                    <span class="leading-tight font-medium text-gray-800">${q}</span>
+                </label>
+            `).join('');
+        }
 
         function buildQualificationCheckboxes() {
-            const hovaContainer = document.getElementById('hovaCheckboxes');
-            const kevaContainer = document.getElementById('kevaCheckboxes');
+            buildCheckboxGroup('hovaCheckboxes', GUARD_QUALIFICATIONS.hova, 'qualCheckbox', 'hova');
+            buildCheckboxGroup('kevaCheckboxes', GUARD_QUALIFICATIONS.keva, 'qualCheckbox', 'keva');
 
-            hovaContainer.innerHTML = GUARD_QUALIFICATIONS.hova.map(q => `
-                <label class="qual-checkbox-card hova">
-                    <input type="checkbox" name="qualCheckbox" value="${q}">
-                    <span class="leading-tight font-medium text-gray-800">${q}</span>
-                </label>
-            `).join('');
-
-            kevaContainer.innerHTML = GUARD_QUALIFICATIONS.keva.map(q => `
-                <label class="qual-checkbox-card keva">
-                    <input type="checkbox" name="qualCheckbox" value="${q}">
-                    <span class="leading-tight font-medium text-gray-800">${q}</span>
-                </label>
-            `).join('');
+            buildCheckboxGroup('quickHovaCheckboxes', GUARD_QUALIFICATIONS.hova, 'quickQualCheckbox', 'hova');
+            buildCheckboxGroup('quickKevaCheckboxes', GUARD_QUALIFICATIONS.keva, 'quickQualCheckbox', 'keva');
 
             const filterSelect = document.getElementById('qualFilter');
             const allOptions = [
@@ -337,9 +365,26 @@
             });
         }
 
-        function renderQualificationBadges(quals = [], compact = false) {
+        function getSelectedQuickQualifications() {
+            return Array.from(document.querySelectorAll('input[name="quickQualCheckbox"]:checked')).map(cb => cb.value);
+        }
+
+        function setSelectedQuickQualifications(quals = []) {
+            const set = new Set(Array.isArray(quals) ? quals : []);
+            document.querySelectorAll('input[name="quickQualCheckbox"]').forEach(cb => {
+                cb.checked = set.has(cb.value);
+            });
+        }
+
+        function setAllQuickQualifications(checked) {
+            document.querySelectorAll('input[name="quickQualCheckbox"]').forEach(cb => {
+                cb.checked = checked;
+            });
+        }
+
+        function renderQualificationBadges(quals = []) {
             if (!Array.isArray(quals) || quals.length === 0) {
-                return `<span class="text-[10px] text-gray-400">לא סומנו כשירותות</span>`;
+                return `<span class="text-[10px] text-gray-400">לא סומנו כשירות.</span>`;
             }
             return `<div class="flex flex-wrap gap-1 mt-1.5">` + quals.map(q => {
                 const colorClass = QUAL_COLOR_MAP[q] || (GUARD_QUALIFICATIONS.keva.includes(q)
@@ -348,6 +393,30 @@
                 return `<span class="qual-chip border ${colorClass}">${q}</span>`;
             }).join('') + `</div>`;
         }
+
+        async function openQuickEditQual(id, event) {
+            if (event) event.stopPropagation();
+            const p = await db.people.get(String(id));
+            if (!p) return;
+            editingQualPersonId = String(p.personalId);
+            document.getElementById('editQualTitle').innerText = `עריכת כשירות: ${p.name}`;
+            document.getElementById('editQualSubtitle').innerText = `מ.א ${p.personalId} • ${p.section || ''} • ${p.serviceType || ''}`;
+            setSelectedQuickQualifications(Array.isArray(p.qualifications) ? p.qualifications : []);
+            openModal('editQual');
+        }
+
+        document.getElementById('editQualForm').onsubmit = async (e) => {
+            e.preventDefault();
+            if (!editingQualPersonId) return;
+            const updatedQuals = getSelectedQuickQualifications();
+            await db.people.update(editingQualPersonId, { qualifications: updatedQuals });
+            const savedId = editingQualPersonId;
+            closeAllModals();
+            await renderJustice();
+            await renderPeople();
+            await updateDropdowns();
+            // רענון נעים אם רוצים לראות מיד בכרטיס
+        };
 
         async function init() {
             buildQualificationCheckboxes();
@@ -434,7 +503,7 @@
                            <span class="bg-gray-100 px-1.5 py-0.5 rounded">שמירה: ${p.gScore}</span>
                            <span class="bg-gray-100 px-1.5 py-0.5 rounded">תורנות: ${p.dScore}</span>
                         </div>
-                        ${renderQualificationBadges(p.qualifications, true)}
+                        ${renderQualificationBadges(p.qualifications)}
                     </div>
                     <div class="text-left flex flex-col items-end shrink-0">
                         <span class="text-[9px] text-gray-400 uppercase font-bold">סה"כ</span>
@@ -457,9 +526,14 @@
                     <div class="flex-1 min-w-0">
                         <strong>${p.name}</strong><br>
                         <span class="text-xs text-gray-500">${p.personalId} | ${p.section || ''} | ${p.serviceType || ''}</span>
-                        ${renderQualificationBadges(p.qualifications, true)}
+                        ${renderQualificationBadges(p.qualifications)}
                     </div>
-                    <i data-lucide="chevron-left" class="text-gray-300 w-5 shrink-0 mt-1"></i>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="openQuickEditQual('${p.personalId}', event)" title="ערוך כשירות" class="bg-blue-50 text-blue-700 text-[11px] font-bold px-2.5 py-1.5 rounded-lg active:bg-blue-100">
+                            כשירות
+                        </button>
+                        <i data-lucide="chevron-left" class="text-gray-300 w-5 mt-0.5"></i>
+                    </div>
                 </div>`).join('') || '<p class="text-center text-gray-400 mt-10">אין חיילים רשומים</p>';
             lucide.createIcons();
         }
@@ -506,7 +580,8 @@
                 </div>`).join('') || '<p class="text-gray-400 text-center py-4">אין היסטוריה רשומה</p>';
             
             lucide.createIcons();
-            document.getElementById('editPersonBtn').onclick = () => { closeAllModals(); setTimeout(() => startEditPerson(p), 100); };
+            document.getElementById('editQualBtn').onclick = () => { closeAllModals(); setTimeout(() => openQuickEditQual(p.personalId), 80); };
+            document.getElementById('editPersonBtn').onclick = () => { closeAllModals(); setTimeout(() => startEditPerson(p), 80); };
             document.getElementById('deletePersonBtn').onclick = async () => {
                 if (confirm('למחוק איש?')) {
                     await db.people.delete(String(p.personalId));
@@ -626,6 +701,7 @@
         function closeAllModals() {
             document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
             editingPersonId = null;
+            editingQualPersonId = null;
             document.getElementById('pId').disabled = false;
             document.getElementById('personModalTitle').innerText = "הוספת חייל";
         }
